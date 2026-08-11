@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>グルメキャプション作成ツール</title>
+<meta name="description" content="Instagramのプロフィールスクショから、コピーできないアカウント名を読み取ってワンタップコピー。グルメ投稿キャプションのたたき台を作る。">
+<meta name="theme-color" content="#FBF7F2">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<style>
+  :root {
+    --bg: #FBF7F2;
+    --surface: #FFFFFF;
+    --ink: #2B2320;
+    --muted: #8A7F76;
+    --border: #E9E0D6;
+    --accent: #E8674A;
+    --accent-dark: #C94F34;
+    --accent-soft: #FBE4DD;
+    --success: #3F8F5F;
+    --radius: 18px;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Hiragino Sans", "Noto Sans JP", "Yu Gothic", system-ui, -apple-system, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    padding-bottom: 60px;
+  }
+  .wrap {
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 0 16px;
+  }
+  header.top {
+    padding: 24px 16px 12px;
+    text-align: center;
+  }
+  header.top h1 {
+    font-size: 20px;
+    margin: 0 0 4px;
+    letter-spacing: 0.02em;
+  }
+  header.top p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px;
+    margin: 14px 0;
+  }
+  .card.hidden { display: none; }
+  .step-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--accent-dark);
+    margin-bottom: 12px;
+  }
+  .step-num {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #fff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    flex-shrink: 0;
+  }
+  .pick-buttons {
+    display: flex;
+    gap: 10px;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border: none;
+    border-radius: 14px;
+    padding: 14px 16px;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    -webkit-user-select: none;
+    user-select: none;
+    transition: transform 0.05s ease, opacity 0.15s ease;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+    width: 100%;
+  }
+  .btn-primary:hover { background: var(--accent-dark); }
+  .btn-outline {
+    background: var(--surface);
+    color: var(--accent-dark);
+    border: 1.5px solid var(--accent);
+    width: 100%;
+  }
+  .btn-secondary {
+    background: var(--accent-soft);
+    color: var(--accent-dark);
+    width: 100%;
+  }
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  input[type="file"] { display: none; }
+
+  .preview-thumb {
+    margin-top: 12px;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    max-height: 220px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #f2ede6;
+  }
+  .preview-thumb img {
+    width: 100%;
+    display: block;
+    object-fit: contain;
+    max-height: 220px;
+  }
+  .preview-thumb.hidden { display: none; }
+
+  .progress-wrap {
+    margin-top: 14px;
+  }
+  .progress-label {
+    font-size: 13px;
+    color: var(--muted);
+    margin-bottom: 6px;
+    display: flex;
+    justify-content: space-between;
+  }
+  .progress-bar {
+    height: 8px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    overflow: hidden;
+  }
+  .progress-bar > div {
+    height: 100%;
+    width: 0%;
+    background: var(--accent);
+    transition: width 0.2s ease;
+  }
+
+  .account-card {
+    background: linear-gradient(135deg, #FFF6F1, #FBE4DD);
+    border: 1.5px solid var(--accent);
+  }
+  .account-hint {
+    font-size: 12.5px;
+    color: var(--muted);
+    line-height: 1.6;
+    margin: 0 0 10px;
+  }
+  .account-field {
+    display: flex;
+    align-items: center;
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: 14px;
+    padding: 4px 6px 4px 14px;
+    margin-bottom: 10px;
+  }
+  .account-at {
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--accent-dark);
+    flex-shrink: 0;
+  }
+  .account-field input {
+    flex: 1;
+    border: none;
+    outline: none;
+    background: transparent;
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--ink);
+    padding: 10px 6px;
+    min-width: 0;
+    font-family: inherit;
+  }
+
+  .field {
+    margin-bottom: 14px;
+  }
+  .field:last-child { margin-bottom: 0; }
+  .field label {
+    display: block;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .field input,
+  .field textarea {
+    width: 100%;
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    padding: 11px 12px;
+    font-size: 15px;
+    color: var(--ink);
+    background: var(--surface);
+    font-family: inherit;
+    outline: none;
+    resize: vertical;
+  }
+  .field input:focus,
+  .field textarea:focus {
+    border-color: var(--accent);
+  }
+  .field textarea { min-height: 56px; line-height: 1.5; }
+  .row-2 {
+    display: flex;
+    gap: 10px;
+  }
+  .row-2 .field { flex: 1; min-width: 0; }
+
+  .caption-preview {
+    white-space: pre-wrap;
+    word-break: break-word;
+    background: #F5F0E9;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+    font-size: 14.5px;
+    line-height: 1.7;
+    min-height: 60px;
+    color: var(--ink);
+  }
+  .caption-preview:empty::before {
+    content: "画像を選ぶか、下の項目を入力するとここにキャプションが表示されます。";
+    color: var(--muted);
+  }
+  .copy-row {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 14px;
+  }
+
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 28px;
+    transform: translateX(-50%) translateY(12px);
+    background: var(--ink);
+    color: #fff;
+    padding: 12px 22px;
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 700;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  details.note {
+    margin: 14px 0 30px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  details.note summary {
+    cursor: pointer;
+    font-weight: 700;
+    color: var(--accent-dark);
+  }
+  details.note p {
+    line-height: 1.7;
+    margin: 10px 0 0;
+  }
+
+  .spinner {
+    width: 14px;
+    height: 14px;
+    border: 2px solid rgba(255,255,255,0.4);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    display: inline-block;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="top">
+    <h1>グルメキャプション作成ツール</h1>
+    <p>Instagramのプロフィール画面のスクショから、コピーできないアカウント名を読み取ります。</p>
+  </header>
+
+  <!-- STEP 1: 画像選択 -->
+  <section class="card">
+    <div class="step-label"><span class="step-num">1</span>画像を選ぶ</div>
+    <div class="pick-buttons">
+      <button type="button" class="btn btn-primary" id="btnCamera">📷 撮影する</button>
+      <button type="button" class="btn btn-outline" id="btnLibrary">🖼 アルバムから</button>
+    </div>
+    <input type="file" id="fileCamera" accept="image/*" capture="environment">
+    <input type="file" id="fileLibrary" accept="image/*">
+
+    <div class="preview-thumb hidden" id="previewThumb">
+      <img id="previewImg" alt="選択した画像のプレビュー">
+    </div>
+
+    <div class="progress-wrap hidden" id="progressWrap">
+      <div class="progress-label">
+        <span id="progressStatus">読み取り準備中…</span>
+        <span id="progressPct">0%</span>
+      </div>
+      <div class="progress-bar"><div id="progressBar"></div></div>
+    </div>
+
+    <button type="button" class="btn btn-secondary hidden" id="btnRetryOcr" style="margin-top:12px;">もう一度読み取る</button>
+  </section>
+
+  <!-- STEP 2: アカウント名（最重要） -->
+  <section class="card account-card">
+    <div class="step-label"><span class="step-num">2</span>抽出結果を確認・修正する</div>
+    <p class="account-hint">
+      一番上のユーザーネーム（例：umetosaku.cafe）です。その下の表示名とは別物なので取り違えに注意。<br>
+      OCRは間違えることがあるので、必ずスクショと見比べて確認してください。
+    </p>
+    <div class="account-field">
+      <span class="account-at">@</span>
+      <input type="text" id="fAccount" placeholder="account_name" autocapitalize="off" autocorrect="off" spellcheck="false">
+    </div>
+    <button type="button" class="btn btn-primary" id="btnCopyAccount">@アカウント名だけコピー</button>
+
+    <div style="height:16px;"></div>
+
+    <div class="field">
+      <label for="fStore">店名（表示名）</label>
+      <input type="text" id="fStore" placeholder="例：ウメトサク">
+    </div>
+    <div class="row-2">
+      <div class="field">
+        <label for="fArea">エリア（任意）</label>
+        <input type="text" id="fArea" placeholder="例：渋谷">
+      </div>
+    </div>
+    <div class="field">
+      <label for="fAddress">住所</label>
+      <input type="text" id="fAddress" placeholder="例：東京都渋谷区〇〇1-2-3">
+    </div>
+    <div class="field">
+      <label for="fHours">営業時間</label>
+      <textarea id="fHours" placeholder="例：11:00〜20:00"></textarea>
+    </div>
+    <div class="field">
+      <label for="fClosed">定休日</label>
+      <input type="text" id="fClosed" placeholder="例：水曜定休">
+    </div>
+    <div class="field">
+      <label for="fFeatures">特徴・メモ</label>
+      <textarea id="fFeatures" placeholder="例：わんこ同伴可・テラス席あり"></textarea>
+    </div>
+  </section>
+
+  <!-- STEP 3: 感想 -->
+  <section class="card">
+    <div class="step-label"><span class="step-num">3</span>感想の一言を書く</div>
+    <div class="field">
+      <textarea id="fImpression" placeholder="例：ふらっと立ち寄ったら大正解でした。また行きます。" style="min-height:80px;"></textarea>
+    </div>
+  </section>
+
+  <!-- STEP 4: プレビュー＆コピー -->
+  <section class="card">
+    <div class="step-label"><span class="step-num">4</span>コピーする</div>
+    <div class="caption-preview" id="captionPreview"></div>
+    <div class="copy-row">
+      <button type="button" class="btn btn-primary" id="btnCopyAll">本文全体をコピー</button>
+    </div>
+  </section>
+
+  <details class="note">
+    <summary>このツールについて</summary>
+    <p>
+      文字認識（OCR）はブラウザ内だけで動作し、画像や読み取り結果はどこにも送信されません。<br>
+      日本語OCRは完璧ではないため、特に住所や小さい文字は誤読が起こる前提で、上の項目を必ず見比べて修正してください。<br>
+      アカウント名だけは、間違えるとメンションが機能しなくなるため特に注意してください。<br>
+      このツールは「ゼロから手打ちするより速いたたき台」を作るものです。最後の仕上げはご自身で行ってください。
+    </p>
+  </details>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var els = {
+    btnCamera: document.getElementById('btnCamera'),
+    btnLibrary: document.getElementById('btnLibrary'),
+    fileCamera: document.getElementById('fileCamera'),
+    fileLibrary: document.getElementById('fileLibrary'),
+    previewThumb: document.getElementById('previewThumb'),
+    previewImg: document.getElementById('previewImg'),
+    progressWrap: document.getElementById('progressWrap'),
+    progressStatus: document.getElementById('progressStatus'),
+    progressPct: document.getElementById('progressPct'),
+    progressBar: document.getElementById('progressBar'),
+    btnRetryOcr: document.getElementById('btnRetryOcr'),
+    fAccount: document.getElementById('fAccount'),
+    fStore: document.getElementById('fStore'),
+    fArea: document.getElementById('fArea'),
+    fAddress: document.getElementById('fAddress'),
+    fHours: document.getElementById('fHours'),
+    fClosed: document.getElementById('fClosed'),
+    fFeatures: document.getElementById('fFeatures'),
+    fImpression: document.getElementById('fImpression'),
+    captionPreview: document.getElementById('captionPreview'),
+    btnCopyAccount: document.getElementById('btnCopyAccount'),
+    btnCopyAll: document.getElementById('btnCopyAll'),
+    toast: document.getElementById('toast')
+  };
+
+  var currentFile = null;
+
+  // ---------- 画像選択 ----------
+  els.btnCamera.addEventListener('click', function () { els.fileCamera.click(); });
+  els.btnLibrary.addEventListener('click', function () { els.fileLibrary.click(); });
+  els.fileCamera.addEventListener('change', handleFileSelect);
+  els.fileLibrary.addEventListener('change', handleFileSelect);
+  els.btnRetryOcr.addEventListener('click', function () {
+    if (currentFile) runOcr(currentFile);
+  });
+
+  function handleFileSelect(e) {
+    var file = e.target.files && e.target.files[0];
+    if (!file) return;
+    currentFile = file;
+
+    var url = URL.createObjectURL(file);
+    els.previewImg.src = url;
+    els.previewThumb.classList.remove('hidden');
+
+    runOcr(file);
+  }
+
+  // ---------- OCR ----------
+  function runOcr(file) {
+    els.btnRetryOcr.classList.add('hidden');
+    els.progressWrap.classList.remove('hidden');
+    setProgress(0, '読み取り準備中…');
+
+    Tesseract.recognize(file, 'jpn+eng', {
+      logger: function (m) {
+        if (m.status === 'recognizing text') {
+          setProgress(Math.round((m.progress || 0) * 100), '文字を読み取り中…');
+        } else if (m.status) {
+          setProgress(Math.round((m.progress || 0) * 100), statusLabel(m.status));
+        }
+      }
+    }).then(function (result) {
+      var parsed = parseOcrText(result.data.text || '');
+      fillFields(parsed);
+      setProgress(100, '読み取り完了');
+      setTimeout(function () {
+        els.progressWrap.classList.add('hidden');
+      }, 600);
+      els.btnRetryOcr.classList.remove('hidden');
+      els.fAccount.focus();
+      els.fAccount.select();
+    }).catch(function (err) {
+      console.error(err);
+      els.progressWrap.classList.add('hidden');
+      els.btnRetryOcr.classList.remove('hidden');
+      alert('文字の読み取りに失敗しました。お手数ですが下の項目を手で入力してください。');
+    });
+  }
+
+  function statusLabel(status) {
+    var map = {
+      'loading tesseract core': 'エンジンを準備中…',
+      'initializing tesseract': '初期化中…',
+      'loading language traineddata': '言語データを読み込み中…',
+      'initializing api': '準備中…',
+      'recognizing text': '文字を読み取り中…'
+    };
+    return map[status] || status;
+  }
+
+  function setProgress(pct, label) {
+    els.progressBar.style.width = pct + '%';
+    els.progressPct.textContent = pct + '%';
+    els.progressStatus.textContent = label;
+  }
+
+  // ---------- OCR結果のパース ----------
+  var NOISE_WORDS = [
+    'フォロー', 'フォロワー', '投稿', 'メッセージ', 'メッセージを送信',
+    'プロフィールを編集', 'シェア', 'その他', 'すべて見る',
+    'Follow', 'Following', 'Followers', 'Posts', 'Message', 'Edit profile', 'Share'
+  ];
+
+  function parseOcrText(raw) {
+    var lines = raw.split(/\r?\n/)
+      .map(function (l) { return l.trim(); })
+      .filter(function (l) { return l.length > 0; });
+
+    var candidates = lines.filter(function (l) {
+      if (NOISE_WORDS.some(function (w) { return l.indexOf(w) !== -1; })) return false;
+      if (/^[\d,.\s]+(万|件|posts?|[kK])?$/.test(l)) return false;
+      return true;
+    });
+
+    var out = { account: '', store: '', address: '', hours: '', closed: '', features: [] };
+    if (candidates.length === 0) return out;
+
+    out.account = candidates[0].replace(/^@/, '').replace(/\s+/g, '');
+    out.store = candidates[1] || '';
+
+    var rest = candidates.slice(2);
+    var addressRe = /(都|道府県|府|県|市|区|町|村|丁目|番地|-\d)/;
+    var hoursRe = /(営業時間|OPEN|open|:\d{2}|時\s*[~〜\-]|\d{1,2}[:：]\d{2})/;
+    var closedRe = /(定休日|休み|closed|CLOSED)/;
+
+    rest.forEach(function (line) {
+      var clean = line.replace(/^[📍🏠🗾⏰🕐✖️🚫🍽]\s*/u, '');
+      if (closedRe.test(line)) {
+        out.closed = out.closed ? out.closed + '\n' + clean : clean;
+      } else if (hoursRe.test(line)) {
+        out.hours = out.hours ? out.hours + '\n' + clean : clean;
+      } else if (addressRe.test(line) && !out.address) {
+        out.address = clean;
+      } else {
+        out.features.push(clean);
+      }
+    });
+
+    out.features = out.features.join('\n');
+    return out;
+  }
+
+  function fillFields(parsed) {
+    els.fAccount.value = parsed.account || '';
+    els.fStore.value = parsed.store || '';
+    els.fAddress.value = parsed.address || '';
+    els.fHours.value = parsed.hours || '';
+    els.fClosed.value = parsed.closed || '';
+    els.fFeatures.value = parsed.features || '';
+    updatePreview();
+  }
+
+  // ---------- キャプション組み立て ----------
+  var fieldIds = ['fAccount', 'fStore', 'fArea', 'fAddress', 'fHours', 'fClosed', 'fFeatures', 'fImpression'];
+  fieldIds.forEach(function (id) {
+    els[id].addEventListener('input', updatePreview);
+  });
+
+  function composeCaption() {
+    var account = els.fAccount.value.trim().replace(/^@/, '');
+    var store = els.fStore.value.trim();
+    var area = els.fArea.value.trim();
+    var address = els.fAddress.value.trim();
+    var hours = els.fHours.value.trim();
+    var closed = els.fClosed.value.trim();
+    var features = els.fFeatures.value.trim();
+    var impression = els.fImpression.value.trim();
+
+    var lines = [];
+
+    var firstLine = store ? (store + (area ? '(' + area + ')' : '')) : '';
+    if (account) {
+      firstLine = firstLine ? (firstLine + ' @' + account) : ('@' + account);
+    }
+    if (firstLine) lines.push(firstLine);
+
+    if (address) lines.push(address);
+    if (hours) hours.split('\n').forEach(function (l) { if (l.trim()) lines.push(l.trim()); });
+    if (closed) closed.split('\n').forEach(function (l) { if (l.trim()) lines.push(l.trim()); });
+    if (features) features.split('\n').forEach(function (l) { if (l.trim()) lines.push(l.trim()); });
+
+    var text = lines.join('\n');
+    if (impression) {
+      text += (text ? '\n\n' : '') + impression;
+    }
+    return text;
+  }
+
+  function updatePreview() {
+    var text = composeCaption();
+    els.captionPreview.textContent = text;
+  }
+
+  // ---------- コピー ----------
+  els.btnCopyAccount.addEventListener('click', function () {
+    var account = els.fAccount.value.trim().replace(/^@/, '');
+    if (!account) {
+      showToast('アカウント名が空です');
+      return;
+    }
+    copyText('@' + account);
+  });
+
+  els.btnCopyAll.addEventListener('click', function () {
+    var text = composeCaption();
+    if (!text) {
+      showToast('コピーする内容がありません');
+      return;
+    }
+    copyText(text);
+  });
+
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        showToast('コピーしました');
+      }).catch(function () {
+        fallbackCopy(text);
+      });
+    } else {
+      fallbackCopy(text);
+    }
+  }
+
+  function fallbackCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    try {
+      document.execCommand('copy');
+      showToast('コピーしました');
+    } catch (e) {
+      showToast('コピーに失敗しました');
+    }
+    document.body.removeChild(ta);
+  }
+
+  var toastTimer = null;
+  function showToast(msg) {
+    els.toast.textContent = msg;
+    els.toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      els.toast.classList.remove('show');
+    }, 1800);
+  }
+
+  // ---------- PWA ----------
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+    });
+  }
+
+  updatePreview();
+})();
+</script>
+</body>
+</html>
